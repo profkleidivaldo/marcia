@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MarcIA</title>
+
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['\\(', '\\)'], ['$', '$']],
+      displayMath: [['\\[', '\\]'], ['$$', '$$']],
+      processEscapes: true
+    },
+    options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+    svg: { fontCache: 'global' }
+  };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" id="mathjax-script" async></script>
+
+<!-- Mermaid.js — necessário para renderizar os diagramas gerados pelo backend -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+    }
+  });
+</script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #EAF6F4;
+    --surface:  #FFFFFF;
+    --border:   #DCEEEA;
+    --text:     #16213A;
+    --muted:    #7E93A0;
+    --accent:   #14B8A6;
+    --acc-light:#E3FBF7;
+    --acc-h:    #2DD4BF;
+    --green:    #10B981;
+    --green-lt: #D1FAE5;
+    --yellow:   #F59E0B;
+    --yellow-lt:#FEF3C7;
+    --red:      #EF4444;
+    --red-lt:   #FEE2E2;
+    --blue:     #3B82F6;
+    --blue-lt:  #EFF6FF;
+    --r:        18px;
+    --shadow:   0 2px 14px rgba(20,184,166,.10);
+    --safe-top:    env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left:   env(safe-area-inset-left, 0px);
+    --safe-right:  env(safe-area-inset-right, 0px);
+  }
+
+  html, body { height: 100%; height: 100dvh; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(180deg, #F3FBFA 0%, #EAF6F4 100%);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 14px;
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
+
+  /* ── MENU FLUTUANTE (substitui a barra superior) ── */
+  .hactions {
+    position: fixed;
+    top: calc(var(--safe-top) + 10px);
+    right: calc(var(--safe-right) + 10px);
+    z-index: 60;
+  }
+
+  .menu-btn {
+    background: var(--surface);
+    border: none;
+    color: var(--text);
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s, transform .15s;
+    box-shadow: 0 3px 14px rgba(20,40,50,.14);
+  }
+  .menu-btn:active { transform: scale(.94); }
+  .menu-btn svg { width: 18px; height: 18px; }
+
+  .menu-dd {
+    position: fixed;
+    top: calc(var(--safe-top) + 54px);
+    right: calc(var(--safe-right) + 10px);
+    background: var(--surface);
+    border: none;
+    border-radius: 18px;
+    box-shadow: 0 10px 34px rgba(20,40,50,.18);
+    width: 240px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 60;
+    animation: ddIn .15s ease-out;
+  }
+  .menu-sep {
+    height: 1px;
+    background: var(--border);
+    margin: 5px 6px;
+  }
+  .menu-dd.open { display: flex; }
+  @keyframes ddIn { from { opacity:0; transform:translateY(-4px);} to {opacity:1; transform:none;} }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px;
+    background: none; border: none;
+    color: var(--text); font-family: inherit;
+    font-size: 13.5px; font-weight: 500;
+    padding: 10px 12px;
+    border-radius: 9px;
+    cursor: pointer; text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .menu-item:active { background: var(--acc-light); }
+  .menu-item.danger { color: var(--red); }
+  .menu-item.danger:active { background: var(--red-lt); }
+  .menu-item .mi-ico { font-size: 15px; width: 18px; text-align: center; }
+
+  /* ── RETRY BUTTON (em bolhas de erro) ── */
+  .retry-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 8px;
+    background: var(--yellow-lt);
+    border: 1.5px solid #FCD34D;
+    border-radius: 9px;
+    color: #92400E;
+    font-size: 12px; font-family: inherit; font-weight: 600;
+    padding: 6px 12px; height: 32px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s, opacity .15s;
+  }
+  .retry-btn:active { background: #FDE68A; }
+  .retry-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .retry-btn .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+  /* ── MESSAGES ── */
+  .msgs {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding: calc(var(--safe-top) + 58px) 12px 14px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .msgs::-webkit-scrollbar { width: 3px; }
+  .msgs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── MSG ROWS ── */
+  .msg { display: flex; gap: 7px; align-items: flex-end; animation: up .2s ease-out; }
+  @keyframes up { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .msg.user { flex-direction: row-reverse; }
+
+  .av {
+    width: 28px; height: 28px; border-radius: 9px;
+    display: grid; place-items: center;
+    font-size: 13px; flex-shrink: 0;
+  }
+  .av.ai  { background: linear-gradient(135deg, var(--accent), var(--acc-h)); color: #fff; }
+  .av.usr { background: var(--green); color: #fff; font-size: 11px; font-weight: 700; }
+
+  .bwrap { max-width: 86%; display: flex; flex-direction: column; gap: 6px; }
+
+  .bubble {
+    padding: 9px 13px;
+    border-radius: var(--r);
+    font-size: 13px; line-height: 1.65;
+    word-break: break-word;
+    position: relative;
+  }
+  .msg.ai   .bubble {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    box-shadow: var(--shadow);
+    color: var(--text);
+  }
+  .msg.user .bubble {
+    background: linear-gradient(135deg, var(--accent), var(--acc-h));
+    color: #fff;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 4px 14px rgba(79,70,229,.28);
+  }
+  .bubble a { color: var(--acc-h); }
+  .msg.user .bubble a { color: #C7D2FE; }
+  .bubble code {
+    background: rgba(0,0,0,.06);
+    padding: 1px 5px; border-radius: 4px; font-size: 11.5px;
+  }
+  .msg.user .bubble code { background: rgba(255,255,255,.2); }
+  .bubble mjx-container { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  .bubble mjx-container[display="true"] { margin: 8px 0 !important; }
+  .bubble img.preview-img {
+    max-width: 160px; max-height: 160px;
+    border-radius: 8px; margin-bottom: 6px;
+    display: block; object-fit: cover;
+  }
+  .bubble .file-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,.18);
+    padding: 5px 10px; border-radius: 9px;
+    font-size: 12px; font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .msg.ai .bubble .file-chip { background: var(--acc-light); color: var(--accent); }
+
+  /* ── BOTÃO COPIAR ── */
+  .copy-btn {
+    position: absolute;
+    bottom: -10px; right: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,.10);
+    opacity: 0;
+    transition: opacity .18s, color .15s, background .15s;
+    z-index: 2;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .msg.user .copy-btn {
+    right: auto; left: 6px;
+    background: rgba(255,255,255,.18);
+    border-color: rgba(255,255,255,.3);
+    color: rgba(255,255,255,.85);
+  }
+  .bwrap:hover .copy-btn { opacity: 1; }
+  .copy-btn.visible { opacity: 1; }
+  .copy-btn:active, .copy-btn.copied {
+    color: var(--green); border-color: var(--green); background: var(--green-lt);
+  }
+  .msg.user .copy-btn.copied {
+    background: rgba(16,185,129,.25); border-color: rgba(16,185,129,.6); color: #fff;
+  }
+
+  /* ── TYPING ── */
+  .dots { display: flex; gap: 4px; align-items: center; padding: 2px 0; }
+  .dots span { width: 6px; height: 6px; background: var(--muted); border-radius: 50%; animation: dot 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; }
+  .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 0%,80%,100%{opacity:.2;transform:scale(.8)} 40%{opacity:1;transform:scale(1)} }
+
+  /* ── TYPING IMAGEM — barra de progresso animada ── */
+  .img-loading {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 4px 0;
+  }
+  .img-loading-label {
+    font-size: 12px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .img-loading-label span { animation: dot 1.5s infinite; }
+  .img-progress {
+    width: 180px; height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .img-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--acc-h));
+    border-radius: 2px;
+    animation: imgProgress 12s linear forwards;
+  }
+  @keyframes imgProgress {
+    0%   { width: 0%; }
+    60%  { width: 75%; }
+    90%  { width: 92%; }
+    100% { width: 97%; }
+  }
+
+  /* ── INPUT AREA ── */
+  .input-area {
+    background: transparent;
+    border-top: none;
+    padding: 8px 12px;
+    padding-bottom: calc(10px + var(--safe-bottom));
+    flex-shrink: 0;
+  }
+
+  /* ── PREVIEW STRIP ── */
+  #imgPreviewStrip {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    background: var(--acc-light);
+    border: 1.5px solid #C4B5FD;
+    border-radius: 12px;
+  }
+  #imgPreviewStrip.visible { display: flex; }
+  #imgPreviewThumb {
+    width: 44px; height: 44px; border-radius: 8px;
+    object-fit: cover; border: 1.5px solid #A5B4FC;
+    flex-shrink: 0; background: #fff;
+  }
+  #imgPreviewThumb.file-icon { display: grid; place-items: center; font-size: 20px; object-fit: initial; }
+  #imgPreviewLabel {
+    font-size: 12px; color: var(--accent); font-weight: 500;
+    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #imgRemoveBtn {
+    background: none; border: none; color: var(--muted); font-size: 18px;
+    cursor: pointer; flex-shrink: 0;
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    border-radius: 8px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #imgRemoveBtn:active { background: var(--red-lt); color: var(--red); }
+  .ibtn.mic-recording { color: var(--red); background: #FEE2E2; animation: micPulse 1.1s ease infinite; }
+  .ibtn.mic-transcribing { color: var(--accent); animation: attachPulse 1s infinite; }
+  .ibtn.mic-speaking { color: var(--green); background: var(--green-lt); }
+  @keyframes micPulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,.25); }
+    50%     { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+  }
+
+  .irow {
+    display: flex; gap: 6px; align-items: flex-end;
+    background: var(--surface);
+    border: none;
+    border-radius: 26px;
+    padding: 8px 8px 8px 16px;
+    box-shadow: 0 4px 20px rgba(20,60,55,.10);
+    transition: box-shadow .15s;
+  }
+  .irow:focus-within {
+    box-shadow: 0 4px 20px rgba(20,184,166,.22);
+  }
+
+
+  textarea {
+    flex: 1; background: transparent; border: none;
+    color: var(--text); font-family: inherit;
+    font-size: 14px; line-height: 1.5;
+    resize: none; outline: none;
+    max-height: 100px; min-height: 24px;
+    -webkit-text-size-adjust: 100%;
+  }
+  textarea::placeholder { color: var(--muted); }
+
+  .ibtn {
+    background: none; border: none; color: var(--muted);
+    font-size: 20px; cursor: pointer;
+    width: 40px; height: 40px; border-radius: 10px;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ibtn:active { color: var(--accent); background: var(--acc-light); }
+  .ibtn.attach-active { color: var(--accent); background: var(--acc-light); }
+
+  .sbtn {
+    background: linear-gradient(135deg, var(--accent), var(--acc-h));
+    border: none; color: #fff;
+    font-size: 17px; cursor: pointer;
+    width: 38px; height: 38px; border-radius: 50%;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(20,184,166,.35);
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity .15s, transform .15s;
+  }
+  .sbtn:active:not(:disabled) { opacity: .85; transform: scale(.95); }
+  .sbtn:disabled { opacity: .35; cursor: not-allowed; }
+
+  .hint {
+    font-size: 10px; color: var(--muted);
+    text-align: center; margin-top: 4px;
+    display: none;
+  }
+  @media (min-width: 481px) { .hint { display: block; } }
+
+  .ibtn.attach-loading { color: var(--accent); animation: attachPulse 1s infinite; }
+  @keyframes attachPulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  /* ── MODAL ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(15,15,35,.5);
+    display: none; place-items: end center;
+    z-index: 100; padding: 0;
+  }
+  .overlay.open { display: grid; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    width: 100%;
+    max-width: 600px;
+    max-height: calc(90dvh - var(--safe-top));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0;
+    box-shadow: 0 -8px 32px rgba(0,0,0,.16);
+    animation: sheetUp .25s ease-out;
+    padding-bottom: var(--safe-bottom);
+  }
+  @keyframes sheetUp {
+    from { transform: translateY(100%); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+  .modal::before {
+    content: ''; display: block;
+    width: 36px; height: 4px;
+    background: var(--border); border-radius: 2px;
+    margin: 10px auto 0;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--surface); z-index: 1;
+  }
+  .modal-header h3 { font-size: 15px; font-weight: 700; color: var(--text); }
+  .modal-header .badge {
+    background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 20px; margin-left: 8px;
+  }
+  .mclose {
+    background: var(--bg); border: none; color: var(--muted);
+    font-size: 16px; cursor: pointer;
+    width: 34px; height: 34px; border-radius: 8px;
+    display: grid; place-items: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mclose:active { background: var(--red-lt); color: var(--red); }
+
+  /* ── RECADO ITEMS ── */
+  .modal-body { padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .ritem {
+    border: 1.5px solid var(--border); border-radius: 14px;
+    padding: 11px 13px; font-size: 13px; background: var(--surface);
+  }
+  .ritem.status-lido      { border-left: 3px solid var(--green); background: #FAFFFE; }
+  .ritem.status-concluido { border-left: 3px solid var(--blue);  background: #FAFEFF; }
+  .ritem.status-pendente  { border-left: 3px solid var(--yellow); }
+  .ritem-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 5px; }
+  .ritem-para { font-weight: 700; font-size: 13px; color: var(--text); }
+  .rbadge {
+    font-size: 10px; font-weight: 700; padding: 2px 7px;
+    border-radius: 20px; white-space: nowrap; flex-shrink: 0;
+  }
+  .rbadge.pendente  { background: var(--yellow-lt); color: #92400E; }
+  .rbadge.lido      { background: var(--green-lt);  color: #065F46; }
+  .rbadge.concluido { background: var(--blue-lt);   color: #1E40AF; }
+  .ritem-msg { color: var(--text); font-size: 13px; line-height: 1.5; margin-bottom: 5px; }
+  .ritem-msg.editing { display: none; }
+  .ritem-edit-area { display: none; margin-bottom: 6px; }
+  .ritem-edit-area.visible { display: block; }
+  .ritem-edit-area textarea {
+    width: 100%; border: 1.5px solid var(--accent);
+    border-radius: 8px; padding: 8px 10px;
+    font-size: 13px; font-family: inherit;
+    color: var(--text); background: var(--acc-light);
+    resize: vertical; min-height: 60px; outline: none;
+  }
+  .rmeta { color: var(--muted); font-size: 11px; margin-bottom: 7px; }
+  .ractions { display: flex; gap: 5px; flex-wrap: wrap; }
+  .raction {
+    font-size: 11px; font-weight: 600; font-family: inherit;
+    padding: 5px 10px; height: 30px;
+    border-radius: 8px; cursor: pointer; border: 1.5px solid;
+    display: flex; align-items: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .raction.read    { border-color: var(--green);  color: var(--green);  background: transparent; }
+  .raction.read:active  { background: var(--green-lt); }
+  .raction.done    { border-color: var(--blue);   color: var(--blue);   background: transparent; }
+  .raction.done:active  { background: var(--blue-lt); }
+  .raction.edit    { border-color: var(--accent); color: var(--accent); background: transparent; }
+  .raction.edit:active  { background: var(--acc-light); }
+  .raction.save    { border-color: var(--green); color: #fff; background: var(--green); }
+  .raction.cancel  { border-color: var(--border); color: var(--muted); background: transparent; }
+  .raction.del     { border-color: var(--red);    color: var(--red);    background: transparent; }
+  .raction.del:active   { background: var(--red-lt); }
+  .raction.pending { border-color: var(--yellow); color: #92400E; background: transparent; }
+  .raction.pending:active { background: var(--yellow-lt); }
+
+  /* ── FILTROS ── */
+  .rfilters {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    padding: 10px 16px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rfbtn {
+    font-size: 11px; font-weight: 600; font-family: inherit;
+    padding: 5px 12px; height: 28px;
+    border-radius: 20px; cursor: pointer;
+    border: 1.5px solid var(--border); color: var(--muted);
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+    display: flex; align-items: center;
+  }
+  .rfbtn.active, .rfbtn:active {
+    border-color: var(--accent); color: var(--accent); background: var(--acc-light);
+  }
+  .rempty { text-align: center; padding: 28px 20px; color: var(--muted); font-size: 13px; }
+  .rempty .ei { font-size: 28px; margin-bottom: 8px; }
+
+  /* ── DESKTOP ── */
+  @media (min-width: 601px) {
+    .overlay { place-items: center; padding: 16px; }
+    .modal {
+      border-radius: 20px; max-height: 85vh;
+      animation: modalIn .2s ease-out;
+    }
+    .modal::before { display: none; }
+    @keyframes modalIn {
+      from { opacity:0; transform:scale(.96) translateY(8px); }
+      to   { opacity:1; transform:none; }
+    }
+    .bwrap { max-width: 76%; }
+    .menu-btn:hover { background: var(--acc-light); }
+    .menu-item:hover { background: var(--acc-light); }
+    .menu-item.danger:hover { background: var(--red-lt); }
+    .sbtn:hover:not(:disabled) { opacity: .9; }
+    .copy-btn:hover {
+      color: var(--accent); border-color: var(--accent); background: var(--acc-light);
+    }
+    .msg.user .copy-btn:hover {
+      color: #fff; border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.25);
+    }
+    .retry-btn:hover { background: #FDE68A; }
+  }
+
+  /* ── AVISO DE CONTEXTO INSEGURO (http, sem HTTPS) ── */
+  .insecure-banner {
+    display: none;
+    background: var(--yellow-lt);
+    border-bottom: 1px solid #FCD34D;
+    color: #92400E;
+    font-size: 11.5px;
+    text-align: center;
+    padding: 6px 10px;
+  }
+  .insecure-banner.visible { display: block; }
+</style>
+</head>
+<body>
+
+<div class="insecure-banner" id="insecureBanner">
+  ⚠️ Esta página não está em HTTPS — o microfone não vai funcionar. Acesse via https://
+</div>
+
+<div class="hactions">
+  <button class="menu-btn" id="menuBtn" onclick="toggleMenu()" title="Menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <line x1="4" y1="7" x2="20" y2="7"></line>
+      <line x1="4" y1="12" x2="20" y2="12"></line>
+      <line x1="4" y1="17" x2="20" y2="17"></line>
+    </svg>
+  </button>
+</div>
+<div class="menu-dd" id="menuDd">
+  <button class="menu-item" onclick="closeMenu(); sendChip('Agendar uma tarefa')"><span class="mi-ico">📌</span> Agendar</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Agendar uma reunião')"><span class="mi-ico">📅</span> Reunião</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Guardar um recado')"><span class="mi-ico">✉️</span> Recado</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Criar uma imagem de')"><span class="mi-ico">🎨</span> Imagem</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Pesquisar na web sobre')"><span class="mi-ico">🔎</span> Pesquisar</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Criar uma apresentação de slides sobre')"><span class="mi-ico">📊</span> Slides</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Criar um documento')"><span class="mi-ico">📄</span> Documento</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Criar uma planilha')"><span class="mi-ico">📗</span> Planilha</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Buscar vídeos no YouTube sobre')"><span class="mi-ico">▶️</span> YouTube</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Quais são meus compromissos esta semana?')"><span class="mi-ico">🗓️</span> Agenda</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Quais são os recados pendentes?')"><span class="mi-ico">📋</span> Pendentes</button>
+  <button class="menu-item" onclick="closeMenu(); sendChip('Qual a lição da escola sabatina de hoje?')"><span class="mi-ico">📖</span> Lição</button>
+  <div class="menu-sep"></div>
+  <button class="menu-item" onclick="closeMenu(); toggleModoVoz()">
+    <span class="mi-ico">🔊</span> <span id="modoVozLabel">Ativar modo voz</span>
+  </button>
+  <div class="menu-sep"></div>
+  <button class="menu-item" onclick="closeMenu(); openRecados();"><span class="mi-ico">📋</span> Recados</button>
+  <button class="menu-item danger" onclick="closeMenu(); clearChat();"><span class="mi-ico">🗑</span> Limpar conversa</button>
+</div>
+
+<div class="msgs" id="msgs"></div>
+
+<div class="input-area">
+  <div id="imgPreviewStrip">
+    <img id="imgPreviewThumb" src="" alt="preview">
+    <span id="imgPreviewLabel">📷 Pronta para enviar</span>
+    <button id="imgRemoveBtn" onclick="removeImage()" title="Remover anexo">✕</button>
+  </div>
+  <div class="irow">
+    <textarea id="inp" placeholder="Digite uma mensagem…" rows="1"
+      onkeydown="handleKey(event)" oninput="resize(this)"></textarea>
+    <button class="ibtn" id="fileBtn" title="Anexar arquivo" type="button" onclick="triggerFile()">📎</button>
+    <button class="ibtn" id="camBtn" title="Tirar foto" type="button" onclick="triggerCamera()">📷</button>
+    <button class="ibtn" id="micBtn" title="Falar mensagem" type="button" onclick="toggleGravacao()">🎙️</button>
+    <button class="sbtn" id="sendBtn" type="button" onclick="sendMsg()">➤</button>
+  </div>
+  <p class="hint">Enter para enviar · Shift+Enter para nova linha</p>
+</div>
+
+<input type="file" id="camInput" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="fileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*" style="display:none">
+
+<!-- MODAL RECADOS -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="recModal">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:4px">
+        <h3>📋 Recados</h3>
+        <span class="badge" id="recBadge" style="display:none">0</span>
+      </div>
+      <button class="mclose" onclick="closeRecados()">✕</button>
+    </div>
+    <div class="rfilters" id="rfilters">
+      <button class="rfbtn active" data-filter="todos" onclick="setFilter('todos',this)">Todos</button>
+      <button class="rfbtn" data-filter="Pendente"  onclick="setFilter('Pendente',this)">⏳ Pendentes</button>
+      <button class="rfbtn" data-filter="Lido"      onclick="setFilter('Lido',this)">👁 Lidos</button>
+      <button class="rfbtn" data-filter="Concluído" onclick="setFilter('Concluído',this)">✅ Concluídos</button>
+    </div>
+    <div class="modal-body" id="recList">
+      <div class="rempty"><div class="ei">⏳</div>Carregando recados…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── URL FIXA DO WEB APP (Apps Script) ──
+  // Front-end hospedado fora do Apps Script (GitHub Pages / Netlify / Vercel / etc.),
+  // se comunicando por fetch com CORS já liberado no doPost/doOptions do Code.gs.
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzdvo9XZPkK1EV8wN8I0vjTsNKukFi2RmJV89dhyljEZhdAZvznPGnlb7u7ee9vWmTWA/exec";
+
+  const history = [];
+  let busy = false;
+  let recData = [];
+  let activeFilter = 'todos';
+  let attachedFile = null;
+
+  // ── ESTADO DE RETRY ──
+  let pendingRetry = false;
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.innerWidth > 600) {
+      setTimeout(() => document.getElementById('inp').focus(), 200);
+    }
+    document.getElementById('camInput').addEventListener('change', handleCameraFile);
+    document.getElementById('fileInput').addEventListener('change', handleGenericFile);
+    setupSwipeClose();
+    checkSecureContext();
+  });
+
+  // ── Aviso se a página não estiver em contexto seguro (HTTPS/localhost) ──
+  // getUserMedia (microfone) só funciona em contexto seguro. Isso é uma
+  // restrição do navegador, não do nosso código.
+  function checkSecureContext() {
+    const isSecure = window.isSecureContext === true;
+    if (!isSecure) {
+      document.getElementById('insecureBanner').classList.add('visible');
+    }
+  }
+
+  // ── MENU HAMBÚRGUER ──
+  function toggleMenu() {
+    document.getElementById('menuDd').classList.toggle('open');
+  }
+  function closeMenu() {
+    document.getElementById('menuDd').classList.remove('open');
+  }
+  document.addEventListener('click', (e) => {
+    const dd = document.getElementById('menuDd');
+    const btn = document.getElementById('menuBtn');
+    if (dd.classList.contains('open') && !dd.contains(e.target) && !btn.contains(e.target)) {
+      closeMenu();
+    }
+  });
+
+  // ── SWIPE DOWN para fechar bottom sheet ──
+  function setupSwipeClose() {
+    const modal = document.getElementById('recModal');
+    let startY = 0;
+    modal.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, { passive: true });
+    modal.addEventListener('touchend',   e => { if (e.changedTouches[0].clientY - startY > 80) closeRecados(); }, { passive: true });
+  }
+
+  // ── COPIAR MENSAGEM ──
+  function copyMessage(btn, bubble) {
+    let text = (bubble.innerText || bubble.textContent || '').trim();
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showCopied(btn)).catch(() => fallbackCopy(text, btn));
+    } else {
+      fallbackCopy(text, btn);
+    }
+  }
+  function fallbackCopy(text, btn) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { document.execCommand('copy'); showCopied(btn); } catch(e) {}
+    document.body.removeChild(ta);
+  }
+  function showCopied(btn) {
+    const prev = btn.textContent;
+    btn.textContent = '✓'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = prev; btn.classList.remove('copied'); }, 1800);
+  }
+
+  function setupCopyTouch(bwrap) {
+    const btn = bwrap.querySelector('.copy-btn');
+    if (!btn) return;
+    let timer, hideTimer;
+    bwrap.addEventListener('touchstart', () => {
+      timer = setTimeout(() => {
+        btn.classList.add('visible');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => btn.classList.remove('visible'), 3500);
+      }, 400);
+    }, { passive: true });
+    bwrap.addEventListener('touchend', () => clearTimeout(timer), { passive: true });
+    bwrap.addEventListener('touchmove', () => clearTimeout(timer), { passive: true });
+  }
+
+  // ── SEND ──
+  async function sendMsg() {
+    const inp  = document.getElementById('inp');
+    const text = inp.value.trim();
+    if ((!text && !attachedFile) || busy) return;
+
+    let msgContent, displayHtml;
+
+    if (attachedFile) {
+      const partType = attachedFile.isImage ? 'image_url' : 'file_url';
+      const urlKey   = attachedFile.isImage ? 'image_url' : 'file_url';
+      const fallbackPrompt = attachedFile.isImage
+        ? 'Analise esta imagem e descreva o que vê.'
+        : 'Analise este arquivo (' + attachedFile.name + ') e resuma o conteúdo.';
+      msgContent = [
+        { type: partType, [urlKey]: { url: attachedFile.dataUrl, name: attachedFile.name, mimeType: attachedFile.mimeType } },
+        { type: 'text', text: text || fallbackPrompt }
+      ];
+      if (attachedFile.isImage) {
+        displayHtml = `<img class="preview-img" src="${attachedFile.dataUrl}" alt="foto enviada">`;
+      } else {
+        displayHtml = `<div class="file-chip">📎 ${esc(attachedFile.name)}</div>`;
+      }
+      displayHtml += text ? `<br>${esc(text)}` : `<br><em style="opacity:.8">${esc(fallbackPrompt)}</em>`;
+    } else {
+      msgContent  = text;
+      displayHtml = esc(text);
+    }
+
+    addMsg('user', displayHtml);
+    history.push({ role: 'user', content: msgContent });
+
+    inp.value = ''; resize(inp); inp.blur();
+    if (attachedFile) removeImage();
+
+    // ── Detecta se é pedido de imagem para mostrar loading especial ──
+    const isImageRequest = /\b(cri(e|ar?)|gen(ere|erar?)|draw|desenh|ilustr|imagem|foto|figura|pintur|arte)\b/i.test(text);
+
+    await performRequest(isImageRequest);
+  }
+
+  // ── REQUISIÇÃO À API (separada do envio da msg do usuário para permitir retry) ──
+  async function performRequest(isImageRequest) {
+    const tid = isImageRequest ? showTypingImage() : showTyping();
+    pendingRetry = false;
+
+    setBusy(true);
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'chat', messages: history })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      removeTyping(tid);
+      if (data.ok) {
+        addMsg('ai', fmt(data.reply || ''), data.card || '');
+        history.push({ role: 'assistant', content: data.reply || '' });
+        if (modoVozAtivo && data.reply) falarTexto(data.reply);
+      } else {
+        showRetryError(data.error || 'Erro ao processar.', isImageRequest);
+      }
+    } catch (err) {
+      removeTyping(tid);
+      showRetryError('Erro de conexão: ' + err.message, isImageRequest);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function showRetryError(message, isImageRequest) {
+    pendingRetry = true;
+    const errId = 'err' + (++tc);
+    addMsg('ai',
+      '⚠️ ' + esc(message) +
+      '<br><span style="font-size:11px;opacity:.75">Não precisa reescrever — clique abaixo para tentar de novo.</span>' +
+      '<div><button class="retry-btn" id="' + errId + '" onclick="retryLast(this, ' + (isImageRequest ? 'true' : 'false') + ')">🔄 Tentar novamente</button></div>'
+    );
+  }
+
+  async function retryLast(btn, isImageRequest) {
+    if (busy) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin">⏳</span> Tentando…'; }
+    await performRequest(isImageRequest);
+  }
+
+  function sendChip(t) {
+    const inp = document.getElementById('inp');
+    inp.value = t; resize(inp); sendMsg();
+  }
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  }
+  function resize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+  }
+
+  // ── MESSAGES ──
+  function addMsg(role, html, card) {
+    const wrap = document.getElementById('msgs');
+    const div  = document.createElement('div');
+    div.className = 'msg ' + role;
+
+    const av = document.createElement('div');
+    av.className = 'av ' + (role === 'ai' ? 'ai' : 'usr');
+    av.textContent = role === 'ai' ? '✦' : 'EU';
+
+    const bwrap = document.createElement('div');
+    bwrap.className = 'bwrap';
+
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    b.innerHTML = html;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-btn';
+    copyBtn.title = 'Copiar mensagem';
+    copyBtn.textContent = '⎘';
+    copyBtn.addEventListener('click', (e) => { e.stopPropagation(); copyMessage(copyBtn, b); });
+    b.appendChild(copyBtn);
+
+    bwrap.appendChild(b);
+
+    if (card) {
+      const c = document.createElement('div');
+      c.innerHTML = card;
+      bwrap.appendChild(c);
+      // Renderiza diagramas Mermaid recém-inseridos, se houver
+      if (window.mermaid) {
+        const mermaidNodes = c.querySelectorAll('.mermaid');
+        if (mermaidNodes.length > 0) {
+          try { mermaid.run({ nodes: mermaidNodes }); } catch(e) { console.warn('Mermaid:', e); }
+        }
+      }
+    }
+
+    if (role === 'ai') { div.appendChild(av); div.appendChild(bwrap); }
+    else               { div.appendChild(bwrap); div.appendChild(av); }
+
+    wrap.appendChild(div);
+    wrap.scrollTop = wrap.scrollHeight;
+    typesetMath(b);
+    setupCopyTouch(bwrap);
+  }
+
+  function fmt(t) {
+    const latexStore = [];
+    const stash = m => { const i = latexStore.length; latexStore.push(m); return '%%LATEX' + i + '%%'; };
+    let out = t
+      .replace(/\\\[[\s\S]*?\\\]/g, stash)
+      .replace(/\\\([\s\S]*?\\\)/g, stash)
+      .replace(/\$\$[\s\S]*?\$\$/g, stash)
+      .replace(/\$(?!\s)([^\$\n]+?)(?<!\s)\$/g, stash);
+    out = out
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em style="font-style:normal;color:var(--accent)">$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/(https?:\/\/[^\s<>"]+)/g, '<a href="$1" target="_blank">$1</a>')
+      .replace(/\n/g, '<br>');
+    out = out.replace(/%%LATEX(\d+)%%/g, (_, i) => {
+      const l = latexStore[parseInt(i)];
+      return l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    });
+    return out;
+  }
+
+  function typesetMath(el) {
+    if (window.MathJax && window.MathJax.typesetPromise) {
+      window.MathJax.typesetPromise([el])
+        .then(() => { document.getElementById('msgs').scrollTop = document.getElementById('msgs').scrollHeight; })
+        .catch(err => console.warn('MathJax:', err));
+    }
+  }
+
+  let tc = 0;
+
+  function showTyping() {
+    const id = 'tp' + (++tc);
+    const wrap = document.getElementById('msgs');
+    const d = document.createElement('div');
+    d.className = 'msg ai'; d.id = id;
+    d.innerHTML = `<div class="av ai">✦</div>
+      <div class="bwrap"><div class="bubble">
+        <div class="dots"><span></span><span></span><span></span></div>
+      </div></div>`;
+    wrap.appendChild(d);
+    wrap.scrollTop = wrap.scrollHeight;
+    return id;
+  }
+
+  function showTypingImage() {
+    const id = 'tp' + (++tc);
+    const wrap = document.getElementById('msgs');
+    const d = document.createElement('div');
+    d.className = 'msg ai'; d.id = id;
+    d.innerHTML = `<div class="av ai">✦</div>
+      <div class="bwrap"><div class="bubble">
+        <div class="img-loading">
+          <div class="img-loading-label">🎨 Criando sua imagem<span>…</span></div>
+          <div class="img-progress"><div class="img-progress-bar"></div></div>
+        </div>
+      </div></div>`;
+    wrap.appendChild(d);
+    wrap.scrollTop = wrap.scrollHeight;
+    return id;
+  }
+
+  function removeTyping(id) { const el = document.getElementById(id); if (el) el.remove(); }
+  function setBusy(s) { busy = s; document.getElementById('sendBtn').disabled = s; }
+
+  function clearChat() {
+    if (!confirm('Limpar o histórico da conversa?')) return;
+    history.length = 0;
+    pendingRetry = false;
+    removeImage();
+    document.getElementById('msgs').innerHTML = '';
+  }
+
+  // ── CÂMERA E ARQUIVOS ──
+  var MAX_FILE_MB = 15;
+  function triggerCamera() { const i = document.getElementById('camInput'); i.value = ''; i.click(); }
+  function triggerFile()   { const i = document.getElementById('fileInput'); i.value = ''; i.click(); }
+
+  function handleCameraFile(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const camBtn = document.getElementById('camBtn');
+    camBtn.classList.add('attach-loading');
+    const reader = new FileReader();
+    reader.onload = ev => {
+      compressImage(ev.target.result, dataUrl => {
+        attachedFile = { dataUrl, mimeType: 'image/jpeg', name: 'foto.jpg', isImage: true };
+        document.getElementById('imgPreviewThumb').classList.remove('file-icon');
+        document.getElementById('imgPreviewThumb').src = dataUrl;
+        document.getElementById('imgPreviewLabel').textContent = '📷 Foto pronta para enviar';
+        document.getElementById('imgPreviewStrip').classList.add('visible');
+        camBtn.classList.remove('attach-loading');
+        camBtn.classList.add('attach-active');
+        document.getElementById('inp').placeholder = 'Digite um comando sobre a foto…';
+      });
+    };
+    reader.onerror = () => { camBtn.classList.remove('attach-loading'); addMsg('ai', '⚠️ Não foi possível ler a imagem.'); };
+    reader.readAsDataURL(file);
+  }
+
+  const SUPPORTED_FILE_MIMES = [
+    'application/pdf','text/plain','text/csv','text/markdown',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel'
+  ];
+
+  function handleGenericFile(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_MB * 1024 * 1024) { addMsg('ai', '⚠️ O arquivo é maior que ' + MAX_FILE_MB + 'MB.'); return; }
+    const isImg = file.type.startsWith('image/');
+    if (!isImg && SUPPORTED_FILE_MIMES.indexOf(file.type) === -1) {
+      addMsg('ai', '⚠️ Tipo de arquivo não suportado (' + (file.type || 'desconhecido') + ').'); return;
+    }
+    const fileBtn = document.getElementById('fileBtn');
+    fileBtn.classList.add('attach-loading');
+    const finish = dataUrl => {
+      attachedFile = { dataUrl, mimeType: file.type || 'application/octet-stream', name: file.name, isImage: isImg };
+      const thumb = document.getElementById('imgPreviewThumb');
+      if (isImg) { thumb.classList.remove('file-icon'); thumb.src = dataUrl; }
+      else { thumb.classList.add('file-icon'); thumb.removeAttribute('src'); thumb.textContent = fileEmoji(file.name); }
+      document.getElementById('imgPreviewLabel').textContent = '📎 ' + file.name;
+      document.getElementById('imgPreviewStrip').classList.add('visible');
+      fileBtn.classList.remove('attach-loading');
+      fileBtn.classList.add('attach-active');
+      document.getElementById('inp').placeholder = 'Digite um comando sobre o arquivo…';
+    };
+    const reader = new FileReader();
+    reader.onload = ev => { isImg ? compressImage(ev.target.result, finish) : finish(ev.target.result); };
+    reader.onerror = () => { fileBtn.classList.remove('attach-loading'); addMsg('ai', '⚠️ Não foi possível ler o arquivo.'); };
+    reader.readAsDataURL(file);
+  }
+
+  function fileEmoji(name) {
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if (ext === 'pdf') return '📕';
+    if (['doc','docx'].includes(ext)) return '📘';
+    if (['xls','xlsx','csv'].includes(ext)) return '📗';
+    if (ext === 'txt') return '📄';
+    return '📎';
+  }
+
+  function compressImage(dataUrl, callback) {
+    const img = new Image();
+    img.onload = function() {
+      const MAX_DIM = 1280;
+      let w = img.width, h = img.height;
+      if (w > MAX_DIM || h > MAX_DIM) {
+        if (w > h) { h = Math.round(h * MAX_DIM / w); w = MAX_DIM; }
+        else       { w = Math.round(w * MAX_DIM / h); h = MAX_DIM; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => callback(dataUrl);
+    img.src = dataUrl;
+  }
+
+  function removeImage() {
+    attachedFile = null;
+    document.getElementById('imgPreviewStrip').classList.remove('visible');
+    const thumb = document.getElementById('imgPreviewThumb');
+    thumb.src = ''; thumb.textContent = ''; thumb.classList.remove('file-icon');
+    document.getElementById('camBtn').classList.remove('attach-active');
+    document.getElementById('fileBtn').classList.remove('attach-active');
+    document.getElementById('inp').placeholder = 'Digite uma mensagem…';
+  }
+
+  // ── RECADOS ──
+  async function openRecados() {
+    document.getElementById('overlay').classList.add('open');
+    await loadRecados();
+  }
+  function closeRecados() { document.getElementById('overlay').classList.remove('open'); }
+
+  document.getElementById('overlay').addEventListener('click', function(e) {
+    if (e.target === this) closeRecados();
+  });
+
+  async function loadRecados() {
+    const list = document.getElementById('recList');
+    list.innerHTML = '<div class="rempty"><div class="ei">⏳</div>Carregando…</div>';
+    try {
+      const res  = await fetch(SCRIPT_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'getRecados' })
+      });
+      const data = await res.json();
+      if (data.ok) { recData = data.rows || []; renderRecados(); }
+      else { list.innerHTML = '<div class="rempty"><div class="ei">⚠️</div>' + esc(data.error || 'Erro ao carregar.') + '</div>'; }
+    } catch(e) { list.innerHTML = '<div class="rempty"><div class="ei">📡</div>Erro de conexão.</div>'; }
+  }
+
+  function setFilter(f, btn) {
+    activeFilter = f;
+    document.querySelectorAll('.rfbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderRecados();
+  }
+
+  function renderRecados() {
+    const list  = document.getElementById('recList');
+    const badge = document.getElementById('recBadge');
+    const pendentes = recData.filter(r => r.status === 'Pendente').length;
+    badge.textContent = pendentes;
+    badge.style.display = pendentes > 0 ? 'inline-block' : 'none';
+    const filtered = activeFilter === 'todos' ? recData : recData.filter(r => r.status === activeFilter);
+    if (filtered.length === 0) {
+      const msgs = { todos: 'Nenhum recado registrado ainda.', Pendente: 'Nenhum recado pendente. 🎉', Lido: 'Nenhum recado marcado como lido.', 'Concluído': 'Nenhum recado concluído ainda.' };
+      list.innerHTML = '<div class="rempty"><div class="ei">📭</div>' + (msgs[activeFilter] || 'Nenhum recado.') + '</div>';
+      return;
+    }
+    list.innerHTML = '';
+    filtered.forEach(r => {
+      const statusClass = (r.status || 'pendente').toLowerCase().replace('í','i').replace('ó','o');
+      const div = document.createElement('div');
+      div.className = 'ritem status-' + statusClass;
+      div.id = 'rec-' + r.id;
+      const showRead    = r.status === 'Pendente';
+      const showDone    = r.status !== 'Concluído';
+      const showPending = r.status !== 'Pendente';
+      div.innerHTML = `
+        <div class="ritem-top">
+          <div class="ritem-para">Para: ${esc(r.paraQuem || '—')}</div>
+          <span class="rbadge ${statusClass}">${esc(r.status || 'Pendente')}</span>
+        </div>
+        <div class="ritem-msg" id="msg-${r.id}">${esc(r.recado || '')}</div>
+        <div class="ritem-edit-area" id="edit-${r.id}">
+          <textarea id="etxt-${r.id}">${esc(r.recado || '')}</textarea>
+        </div>
+        <div class="rmeta">De: ${esc(r.nome)} · ${esc(r.contato)} · ${esc(r.dataHora)}</div>
+        <div class="ractions" id="acts-${r.id}">
+          ${showRead    ? `<button class="raction read"    onclick="markStatus('${r.id}','Lido')">👁 Lido</button>` : ''}
+          ${showDone    ? `<button class="raction done"    onclick="markStatus('${r.id}','Concluído')">✅ Concluído</button>` : ''}
+          ${showPending ? `<button class="raction pending" onclick="markStatus('${r.id}','Pendente')">↩ Pendente</button>` : ''}
+          <button class="raction edit" onclick="startEdit('${r.id}')">✏️ Editar</button>
+          <button class="raction del"  onclick="confirmDelete('${r.id}')">🗑</button>
+        </div>`;
+      list.appendChild(div);
+    });
+  }
+
+  async function markStatus(id, status) {
+    const btn = event.target; btn.disabled = true; btn.textContent = '⏳';
+    try {
+      const res  = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'updateRecado', id, status }) });
+      const data = await res.json();
+      if (data.ok) { const row = recData.find(r => r.id === id); if (row) row.status = status; renderRecados(); }
+      else { alert('Erro: ' + (data.error || 'Não foi possível atualizar.')); btn.disabled = false; }
+    } catch(e) { alert('Erro de conexão.'); btn.disabled = false; }
+  }
+
+  function startEdit(id) {
+    document.getElementById('msg-' + id).classList.add('editing');
+    document.getElementById('edit-' + id).classList.add('visible');
+    document.getElementById('etxt-' + id).focus();
+    document.getElementById('acts-' + id).innerHTML =
+      `<button class="raction save"   onclick="saveEdit('${id}')">💾 Salvar</button>
+       <button class="raction cancel" onclick="cancelEdit('${id}')">✕ Cancelar</button>`;
+  }
+  function cancelEdit(id) {
+    document.getElementById('msg-' + id).classList.remove('editing');
+    document.getElementById('edit-' + id).classList.remove('visible');
+    renderRecados();
+  }
+  async function saveEdit(id) {
+    const txtEl   = document.getElementById('etxt-' + id);
+    const newText = txtEl.value.trim();
+    if (!newText) { alert('O recado não pode estar vazio.'); return; }
+    const saveBtn = document.querySelector('#acts-' + id + ' .save');
+    saveBtn.disabled = true; saveBtn.textContent = '⏳';
+    try {
+      const res  = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'updateRecado', id, recado: newText }) });
+      const data = await res.json();
+      if (data.ok) { const row = recData.find(r => r.id === id); if (row) row.recado = newText; renderRecados(); }
+      else { alert('Erro: ' + (data.error || 'Não foi possível salvar.')); saveBtn.disabled = false; saveBtn.textContent = '💾 Salvar'; }
+    } catch(e) { alert('Erro de conexão.'); saveBtn.disabled = false; saveBtn.textContent = '💾 Salvar'; }
+  }
+  async function confirmDelete(id) {
+    const row     = recData.find(r => r.id === id);
+    const preview = row ? row.recado.substring(0, 60) : id;
+    if (!confirm('Excluir este recado?\n\n"' + preview + '"')) return;
+    try {
+      const res  = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'deleteRecado', id }) });
+      const data = await res.json();
+      if (data.ok) { recData = recData.filter(r => r.id !== id); renderRecados(); }
+      else { alert('Erro: ' + (data.error || 'Não foi possível excluir.')); }
+    } catch(e) { alert('Erro de conexão.'); }
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── VOZ: gravação, transcrição, síntese ──
+  let gravando = false, mediaRecorder = null, audioChunks = [];
+  let modoVozAtivo = false;
+  let audioPlayerAtual = null;
+  let vozWebSpeechCache = null;
+
+  function toggleModoVoz() {
+    modoVozAtivo = !modoVozAtivo;
+    document.getElementById('modoVozLabel').textContent =
+      modoVozAtivo ? 'Desativar modo voz' : 'Ativar modo voz';
+    if (!modoVozAtivo) pararFala();
+  }
+
+  async function toggleGravacao() {
+    if (audioPlayerAtual || window.speechSynthesis?.speaking) { pararFala(); return; }
+    if (gravando) { pararGravacao(); return; }
+    await iniciarGravacao();
+  }
+
+  async function iniciarGravacao() {
+    // getUserMedia exige contexto seguro (HTTPS ou localhost).
+    if (!window.isSecureContext) {
+      addMsg('ai', '⚠️ O microfone só funciona em conexão HTTPS. Acesse este app por um link https://.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      addMsg('ai', '⚠️ Seu navegador não suporta gravação de áudio.'); return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = []; gravando = true;
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+      mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = async () => { stream.getTracks().forEach(t => t.stop()); await enviarAudioParaTranscricao(); };
+      mediaRecorder.start(200);
+      document.getElementById('micBtn').classList.add('mic-recording');
+      document.getElementById('micBtn').textContent = '⏹️';
+    } catch (err) {
+      gravando = false;
+      let msg = 'Não foi possível acessar o microfone: ' + err.message;
+      if (err.name === 'NotAllowedError') {
+        msg = 'Permissão de microfone negada. Verifique nas configurações do site/navegador se o microfone está autorizado para este endereço, e se você está acessando por HTTPS.';
+      } else if (err.name === 'NotFoundError') {
+        msg = 'Nenhum microfone encontrado neste dispositivo.';
+      }
+      addMsg('ai', '⚠️ ' + msg);
+    }
+  }
+
+  function pararGravacao() {
+    if (mediaRecorder && gravando) {
+      gravando = false;
+      const btn = document.getElementById('micBtn');
+      btn.classList.remove('mic-recording');
+      btn.classList.add('mic-transcribing');
+      btn.textContent = '⏳';
+      mediaRecorder.stop();
+    }
+  }
+
+  async function enviarAudioParaTranscricao() {
+    const btn = document.getElementById('micBtn');
+    try {
+      const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      const base64 = await blobToBase64(blob);
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'transcrever', audioBase64: base64, mimeType: blob.type })
+      });
+      const data = await res.json();
+      btn.classList.remove('mic-transcribing');
+      btn.textContent = '🎙️';
+      if (data.ok && data.texto) {
+        const inp = document.getElementById('inp');
+        inp.value = data.texto; resize(inp);
+        sendMsg();
+      } else {
+        addMsg('ai', '⚠️ Não entendi o áudio: ' + (data.error || 'tente novamente.'));
+      }
+    } catch (e) {
+      btn.classList.remove('mic-transcribing');
+      btn.textContent = '🎙️';
+      addMsg('ai', '⚠️ Erro ao transcrever: ' + e.message);
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result.split(',')[1]);
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  // ── Síntese de voz: tenta Cloud TTS (natural), cai pro Web Speech se falhar ──
+  async function falarTexto(texto) {
+    pararFala();
+    const btn = document.getElementById('micBtn');
+    btn.classList.add('mic-speaking');
+
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'sintetizarVoz', texto })
+      });
+      const data = await res.json();
+      if (data.ok && data.audioBase64) {
+        const audio = new Audio('data:' + data.mimeType + ';base64,' + data.audioBase64);
+        audioPlayerAtual = audio;
+        audio.onended = () => { btn.classList.remove('mic-speaking'); audioPlayerAtual = null; };
+        audio.play();
+        return;
+      }
+    } catch (e) { /* cai pro fallback abaixo */ }
+
+    falarComWebSpeech(texto, btn);
+  }
+
+  function falarComWebSpeech(texto, btn) {
+    if (!window.speechSynthesis) { btn.classList.remove('mic-speaking'); return; }
+    const limpo = texto
+      .replace(/```[\s\S]*?```/g, ' ').replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/\*(.*?)\*/g, '$1').replace(/`(.*?)`/g, '$1')
+      .replace(/https?:\/\/\S+/g, '').replace(/\n+/g, '. ').trim();
+    if (!limpo) { btn.classList.remove('mic-speaking'); return; }
+
+    const utter = new SpeechSynthesisUtterance(limpo);
+    const voz = escolherMelhorVozPT();
+    if (voz) utter.voice = voz;
+    utter.lang = 'pt-BR';
+    utter.rate = 0.98;   // um pouco mais devagar = menos robótico
+    utter.pitch = 1.0;
+    utter.onend = () => btn.classList.remove('mic-speaking');
+    utter.onerror = () => btn.classList.remove('mic-speaking');
+    window.speechSynthesis.speak(utter);
+  }
+
+  function escolherMelhorVozPT() {
+    if (vozWebSpeechCache) return vozWebSpeechCache;
+    const vozes = window.speechSynthesis.getVoices();
+    if (!vozes.length) return null;
+    const ordem = [
+      v => v.lang === 'pt-BR' && v.localService,
+      v => v.lang === 'pt-BR',
+      v => v.lang.startsWith('pt')
+    ];
+    for (const fn of ordem) { const v = vozes.find(fn); if (v) { vozWebSpeechCache = v; return v; } }
+    return null;
+  }
+  if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => { vozWebSpeechCache = null; };
+
+  function pararFala() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (audioPlayerAtual) { audioPlayerAtual.pause(); audioPlayerAtual = null; }
+    document.getElementById('micBtn').classList.remove('mic-speaking');
+  }
+</script>
+</body>
+</html>
